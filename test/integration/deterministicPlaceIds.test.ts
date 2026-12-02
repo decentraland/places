@@ -244,6 +244,62 @@ describe("when places are created with ids derived from their deployment", () =>
       })
     })
 
+    describe("and the event is delivered again after its enabled place moved to other parcels", () => {
+      let places: PlaceAttributes[]
+
+      beforeEach(async () => {
+        // What later single-overlap redeployments leave behind: the row still enabled, serving a
+        // newer deployment on parcels the original no longer overlaps.
+        await database.query(
+          `UPDATE places
+           SET base_position = '9,9', positions = '{"9,9"}', deployment_id = 'bafkreilaterentity',
+               title = 'Moved', deployed_at = deployed_at + interval '1 hour'
+           WHERE id = $1`,
+          [derivedId]
+        )
+        await deliver(delivery)
+        places = await allPlaces()
+      })
+
+      it("should leave the place that moved enabled and exactly as it was", async () => {
+        const moved = await findPlace(derivedId)
+        expect({
+          disabled: moved?.disabled,
+          title: moved?.title,
+          deployment_id: moved?.deployment_id,
+          positions: moved?.positions,
+        }).toEqual({
+          disabled: false,
+          title: "Moved",
+          deployment_id: "bafkreilaterentity",
+          positions: ["9,9"],
+        })
+        expect(engagementOf(moved)).toEqual(ACCUMULATED)
+      })
+
+      it("should create a new enabled place under a random v4 id instead of skipping the deployment", () => {
+        const created = places.filter((place) => place.id !== derivedId)
+        expect(
+          created.map(({ disabled, deployment_id, positions, likes }) => ({
+            disabled,
+            deployment_id,
+            positions,
+            likes,
+          }))
+        ).toEqual([
+          {
+            disabled: false,
+            deployment_id: entityId,
+            positions: ["0,0"],
+            likes: 0,
+          },
+        ])
+        expect(created[0].id).toMatch(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+        )
+      })
+    })
+
     describe("and a moderator disabled the place before the event is delivered again", () => {
       let places: PlaceAttributes[]
 
@@ -521,7 +577,8 @@ describe("when places are created with ids derived from their deployment", () =>
     })
   })
   // bin/rebuildWorldPlaces.ts inserts new places this way: no transaction is open, so the
-  // statements run on the shared pool rather than on a transaction's own client.
+  // statements run on the shared pool rather than on a transaction's own client. A Genesis City
+  // place is used here so the enabled-row branch, which worlds never take, is exercised as well.
   describe("and a place is inserted outside a transaction", () => {
     const attributes: Array<keyof PlaceAttributes> = [
       "title",

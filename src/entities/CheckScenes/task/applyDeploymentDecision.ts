@@ -78,18 +78,15 @@ export async function applyDeploymentDecision({
   }
 
   let placesToProcess = decision.placesToProcess
-  let alreadyCreatedPlaceId: string | null = null
 
   if (placesToProcess?.new) {
-    const mintedId = placesToProcess.new.id
     const created = await insertNewPlace(
       placesToProcess.new,
       placesInsertAttributes
     )
     if (!created) {
-      // This deployment already created its place and that place is still enabled, so this is a
-      // repeated delivery: it is logged as avoided and must not disable the row it stands for.
-      alreadyCreatedPlaceId = mintedId
+      // Genesis City only: this deployment already created its place and that place is still
+      // enabled, so this is a repeated delivery. It is logged as avoided and replaces nothing.
       placesToProcess = null
     } else if (placesToProcess.rating) {
       // The id changes when the derived one belonged to a retired place.
@@ -168,13 +165,9 @@ export async function applyDeploymentDecision({
   let placesToDisable: PlaceAttributes[]
   if (decision.kind === "world") {
     placesToDisable = await PlaceModel.disableReplacedWorldPlaces(
-      decision.replacement.candidates
-        .map((place) => place.id)
-        .filter((id) => id !== alreadyCreatedPlaceId),
+      decision.replacement.candidates.map((place) => place.id),
       new Date(contentEntityScene.timestamp),
-      // A repeated delivery replaced its ties the first time; like any deployment that
-      // contributes no place, it now only retires strictly older rows.
-      decision.replacement.includesTimestampTies && !alreadyCreatedPlaceId
+      decision.replacement.includesTimestampTies
     )
     if (placesToProcess) {
       placesToProcess.disabled = placesToDisable

@@ -55,7 +55,72 @@ describe("when inserting a newly created place", () => {
     })
   })
 
-  describe("and an enabled row already holds the derived id", () => {
+  describe("and an enabled row already holds the derived id of a world place", () => {
+    beforeEach(async () => {
+      place.world = true
+      place.world_name = "example.dcl.eth"
+      place.world_id = "example.dcl.eth"
+      insertPlace.mockResolvedValueOnce([])
+      insertPlace.mockImplementationOnce(async (inserted) => [
+        { id: inserted.id },
+      ])
+
+      created = await insertNewPlace(place, attributes)
+    })
+
+    it("should report the place as created", () => {
+      expect(created).toBe(true)
+    })
+
+    it("should give the place a random id, leaving the derived one to the row that holds it", () => {
+      expect(place.id).not.toBe(derivedId)
+      expect(place.id).toMatch(UUID_V4)
+    })
+
+    it("should insert the place a second time under the random id", () => {
+      expect(insertPlace).toHaveBeenCalledTimes(2)
+      expect(insertPlace).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: place.id }),
+        attributes
+      )
+    })
+
+    it("should not need to know the state of the row holding the derived id", () => {
+      expect(findByIds).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("and the insert under the random id writes no row", () => {
+    let failure: unknown
+
+    beforeEach(async () => {
+      insertPlace.mockResolvedValueOnce([])
+      findByIds.mockResolvedValueOnce([
+        {
+          id: derivedId,
+          disabled: true,
+          disabled_reason: DisabledReason.OVERWRITTEN,
+          world: false,
+          world_name: null,
+          base_position: place.base_position,
+        },
+      ])
+      insertPlace.mockResolvedValueOnce([])
+
+      failure = await insertNewPlace(place, attributes).catch(
+        (error: unknown) => error
+      )
+    })
+
+    it("should fail instead of reporting a place that was not created", () => {
+      expect(failure).toBeInstanceOf(Error)
+      expect((failure as Error).message).toContain(
+        "Could not create a place for deployment bafkreiexampleentity"
+      )
+    })
+  })
+
+  describe("and an enabled row already holds the derived id of a Genesis City place", () => {
     beforeEach(async () => {
       insertPlace.mockResolvedValueOnce([])
       findByIds.mockResolvedValueOnce([

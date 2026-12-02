@@ -19,6 +19,9 @@ import WorldSceneUndeploymentModel from "../../WorldSceneUndeployment/model"
 import CheckScenesModel from "../model"
 import { CheckSceneLogsTypes } from "../types"
 
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
 describe("when applying a deployment decision that creates a place", () => {
   const deploymentId = "bafkreiexampleentity"
   let contentEntityScene: ContentEntityScene
@@ -59,7 +62,7 @@ describe("when applying a deployment decision that creates a place", () => {
       kind: "world",
       placesToProcess: { new: newPlace, rating, disabled: [overlappingPlace] },
       replacement: {
-        candidates: [overlappingPlace, { ...overlappingPlace, id: derivedId }],
+        candidates: [overlappingPlace],
         includesTimestampTies: true,
         updatedPlace: null,
       },
@@ -172,11 +175,11 @@ describe("when applying a deployment decision that creates a place", () => {
   describe("and an enabled row already holds the derived id", () => {
     beforeEach(() => {
       insertPlace.mockResolvedValueOnce([])
-      findByIds.mockResolvedValueOnce([existingRow(false, null)])
     })
 
     describe("and the deployment belongs to Genesis City", () => {
       beforeEach(async () => {
+        findByIds.mockResolvedValueOnce([existingRow(false, null)])
         result = await apply(genesisCityDecision())
       })
 
@@ -209,25 +212,43 @@ describe("when applying a deployment decision that creates a place", () => {
 
     describe("and the deployment belongs to a world", () => {
       beforeEach(async () => {
+        newPlace.world = true
+        newPlace.world_name = "example.dcl.eth"
+        newPlace.world_id = "example.dcl.eth"
+        insertPlace.mockImplementationOnce(async (place) => [{ id: place.id }])
+
         result = await apply(worldDecision())
       })
 
-      it("should report that nothing was processed", () => {
-        expect(result).toEqual({ placesToProcess: null, placesToDisable: [] })
+      it("should create the place under a random id instead of skipping the deployment", () => {
+        expect(result.placesToProcess?.new?.id).toMatch(UUID_V4)
+        expect(result.placesToProcess?.new?.id).not.toBe(derivedId)
       })
 
-      it("should keep the row it already created out of the replacement and only retire strictly older rows", () => {
-        expect(disableReplacedWorldPlaces).toHaveBeenCalledWith(
-          [overlappingPlace.id],
-          new Date(contentEntityScene.timestamp),
-          false
+      it("should not look at the row holding the derived id", () => {
+        expect(findByIds).not.toHaveBeenCalled()
+      })
+
+      it("should attach the content rating to the id the place was created with", () => {
+        expect(createRating).toHaveBeenCalledWith(
+          expect.objectContaining({
+            entity_id: result.placesToProcess?.new?.id,
+          })
         )
       })
 
-      it("should log the deployment as avoided", () => {
-        expect(createLog.mock.calls).toEqual([
-          [expect.objectContaining({ action: CheckSceneLogsTypes.AVOID })],
-        ])
+      it("should log the deployment as a new place", () => {
+        expect(createLog).toHaveBeenCalledWith(
+          expect.objectContaining({ action: CheckSceneLogsTypes.NEW })
+        )
+      })
+
+      it("should replace the places it overlaps, ties included, as any accepted deployment does", () => {
+        expect(disableReplacedWorldPlaces).toHaveBeenCalledWith(
+          [overlappingPlace.id],
+          new Date(contentEntityScene.timestamp),
+          true
+        )
       })
     })
   })

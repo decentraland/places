@@ -659,20 +659,10 @@ async function processWorldScene(
         )})`
       )
     } else {
-      // The id is derived from the scene's entity id, so a row may already hold it. A retired row
-      // is left alone and the place is created under a random id; an enabled one means this entity
-      // already has its place somewhere this scene's parcels no longer reach, so nothing is
-      // created and the scene is reported as unaccounted, which also keeps the orphan sweep away.
-      const created = await insertNewPlace(place, REBUILD_PLACE_ATTRIBUTES)
-      if (!created) {
-        logger.log(
-          `    Skipping scene ${forTerminal(
-            scene.entityId
-          )}: its place already exists (id: ${forTerminal(place.id)})`
-        )
-        stats.skipped++
-        return { processedPlaceId: null, disabledPlaceIds: [] }
-      }
+      // The id is derived from the scene's entity id, so a row may already hold it: a retired
+      // place, or one that moved off these parcels. Either way that row is left alone and this
+      // world place is created under a random id, which rewrites `place.id`.
+      await insertNewPlace(place, REBUILD_PLACE_ATTRIBUTES)
       if (placesToProcess.rating) {
         placesToProcess.rating.entity_id = place.id
       }
