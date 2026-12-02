@@ -8,6 +8,7 @@ import { resolveWorldDeployment } from "./resolveWorldDeployment"
 import { contentEntitySceneGenesisPlaza } from "../../../__data__/contentEntitySceneGenesisPlaza"
 import { placeGenesisPlaza } from "../../../__data__/placeGenesisPlaza"
 import PlaceModel from "../../Place/model"
+import { deterministicPlaceId } from "../../Place/placeId"
 import { DisabledReason, PlaceAttributes } from "../../Place/types"
 import WorldModel from "../../World/model"
 import { WorldAttributes } from "../../World/types"
@@ -196,6 +197,12 @@ describe("when resolving a world deployment", () => {
   describe("and it does not overlap an existing place", () => {
     beforeEach(async () => {
       decision = await resolveWorldDeployment(input)
+    })
+
+    it("should derive the new place id from the lowercased world name and the deployment id", () => {
+      expect(decision.placesToProcess?.new?.id).toBe(
+        deterministicPlaceId("deployment-current", "example.dcl.eth")
+      )
     })
 
     it("should return a new place mutation", () => {

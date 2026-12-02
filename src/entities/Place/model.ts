@@ -903,14 +903,25 @@ export default class PlaceModel extends Model<PlaceAttributes> {
     return hotScenePlaces.slice(from, to)
   }
 
+  /**
+   * Insert a place unless a row already holds its id, returning the inserted row's id or nothing.
+   *
+   * Place ids are derived from the deployment that creates them, so the same deployment arriving
+   * twice asks for the same id. The conflict is absorbed here rather than raised because a
+   * primary-key violation aborts the surrounding transaction, and because this statement waits for
+   * a concurrent insert of the same id to commit before deciding, which a prior read cannot do.
+   * Callers that need to tell the two outcomes apart go through `insertNewPlace`.
+   */
   static async insertPlace(
     place: Partial<PlaceAttributes>,
     attributes: Array<keyof PlaceAttributes>
-  ) {
+  ): Promise<Array<Pick<PlaceAttributes, "id">>> {
     const keys = unique([...attributes, "id"])
     const sql = SQL`INSERT INTO ${table(this)} ${columns(keys)}
-              VALUES ${objectValues(keys, [place])}`
-    return this.namedQuery("insert_place", sql)
+              VALUES ${objectValues(keys, [place])}
+              ON CONFLICT ("id") DO NOTHING
+              RETURNING "id"`
+    return this.namedQuery<Pick<PlaceAttributes, "id">>("insert_place", sql)
   }
 
   private static buildUpdatePlaceQuery(

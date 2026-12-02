@@ -455,16 +455,18 @@ describe("taskRunnerSqs integration", () => {
     entityId?: string
     timestamp?: number
   }): Promise<void> {
-    const job: DeploymentToSqs = createWorldDeploymentMessage(
-      options.entityId
-        ? {
-            entity: {
-              ...createWorldDeploymentMessage().entity,
-              entityId: options.entityId,
-            },
-          }
-        : {}
-    )
+    // An entity id is a content hash, so two different scenes never share one. Place ids are
+    // derived from it, so scenes deployed without an explicit id get one per title.
+    const job: DeploymentToSqs = createWorldDeploymentMessage({
+      entity: {
+        ...createWorldDeploymentMessage().entity,
+        entityId:
+          options.entityId ??
+          `bafkreitest${(options.title ?? "default")
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "")}`,
+      },
+    })
 
     const scene = createWorldContentEntityScene({
       worldName: options.worldName,

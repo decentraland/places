@@ -2,6 +2,7 @@ import { ContentEntityScene } from "decentraland-gatsby/dist/utils/api/Catalyst.
 
 import { DeploymentDecision } from "./deploymentDecision"
 import { InvalidSceneBaseError } from "./errors"
+import { insertNewPlace } from "./insertNewPlace"
 import { ProcessEntitySceneResult } from "./processContentEntityScene"
 import CategoryModel from "../../Category/model"
 import { DecentralandCategories } from "../../Category/types"
@@ -79,7 +80,21 @@ export async function applyDeploymentDecision({
   let placesToProcess = decision.placesToProcess
 
   if (placesToProcess?.new) {
-    await PlaceModel.insertPlace(placesToProcess.new, placesInsertAttributes)
+    const created = await insertNewPlace(
+      placesToProcess.new,
+      placesInsertAttributes
+    )
+    if (!created) {
+      // Genesis City only: this deployment already created its place and that place is still
+      // enabled, so this is a repeated delivery. It is logged as avoided and replaces nothing.
+      placesToProcess = null
+    } else if (placesToProcess.rating) {
+      // The id changes when the derived one belonged to a retired place.
+      placesToProcess.rating.entity_id = placesToProcess.new.id
+    }
+  }
+
+  if (placesToProcess?.new) {
     await Promise.all([
       decision.kind === "genesis-city" &&
         PlacePositionModel.syncBasePosition(placesToProcess.new),

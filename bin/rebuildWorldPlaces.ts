@@ -48,6 +48,7 @@ import { forTerminal } from "./scriptTerminalText"
 import CategoryModel from "../src/entities/Category/model"
 import { DecentralandCategories } from "../src/entities/Category/types"
 import { extractSceneJsonData } from "../src/entities/CheckScenes/task/extractSceneJsonData"
+import { insertNewPlace } from "../src/entities/CheckScenes/task/insertNewPlace"
 import {
   ProcessEntitySceneResult,
   createPlaceFromContentEntityScene,
@@ -650,20 +651,29 @@ async function processWorldScene(
   if (placesToProcess.new) {
     const place = placesToProcess.new
     if (dryRun) {
+      // A dry run does not look up whether the derived id is taken, so the id it prints is the
+      // one `--apply` uses only when no row holds it.
       logger.log(
         `    [DRY-RUN] Would create place: "${forTerminal(
           place.title
-        )}" at ${forTerminal(place.base_position)} (id: ${forTerminal(
+        )}" at ${forTerminal(place.base_position)} (derived id: ${forTerminal(
           place.id
-        )})`
+        )}; --apply uses a random id instead if a place already holds it)`
       )
     } else {
+      // The id is derived from the scene's entity id, so a row may already hold it: a retired
+      // place, or one that moved off these parcels. Either way that row is left alone and this
+      // world place is created under a random id, which rewrites `place.id`.
+      // No transaction needed: for a world place this is two inserts with no read in between.
+      await insertNewPlace(place, REBUILD_PLACE_ATTRIBUTES)
+      if (placesToProcess.rating) {
+        placesToProcess.rating.entity_id = place.id
+      }
       logger.log(
         `    Created place: "${forTerminal(place.title)}" at ${forTerminal(
           place.base_position
         )} (id: ${forTerminal(place.id)})`
       )
-      await PlaceModel.insertPlace(place, REBUILD_PLACE_ATTRIBUTES)
       await overridePlaceCategories(
         place.id,
         contentEntityScene.metadata.tags || [],
