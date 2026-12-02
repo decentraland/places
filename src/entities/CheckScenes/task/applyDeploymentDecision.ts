@@ -2,6 +2,7 @@ import { ContentEntityScene } from "decentraland-gatsby/dist/utils/api/Catalyst.
 
 import { DeploymentDecision } from "./deploymentDecision"
 import { InvalidSceneBaseError } from "./errors"
+import { insertNewPlace } from "./insertNewPlace"
 import { ProcessEntitySceneResult } from "./processContentEntityScene"
 import CategoryModel from "../../Category/model"
 import { DecentralandCategories } from "../../Category/types"
@@ -77,9 +78,26 @@ export async function applyDeploymentDecision({
   }
 
   let placesToProcess = decision.placesToProcess
+  let alreadyCreatedPlaceId: string | null = null
 
   if (placesToProcess?.new) {
-    await PlaceModel.insertPlace(placesToProcess.new, placesInsertAttributes)
+    const mintedId = placesToProcess.new.id
+    const created = await insertNewPlace(
+      placesToProcess.new,
+      placesInsertAttributes
+    )
+    if (!created) {
+      // This deployment already created its place and that place is still enabled, so this is a
+      // repeated delivery: it is logged as avoided and must not disable the row it stands for.
+      alreadyCreatedPlaceId = mintedId
+      placesToProcess = null
+    } else if (placesToProcess.rating) {
+      // The id changes when the derived one belonged to a retired place.
+      placesToProcess.rating.entity_id = placesToProcess.new.id
+    }
+  }
+
+  if (placesToProcess?.new) {
     await Promise.all([
       decision.kind === "genesis-city" &&
         PlacePositionModel.syncBasePosition(placesToProcess.new),
@@ -150,9 +168,13 @@ export async function applyDeploymentDecision({
   let placesToDisable: PlaceAttributes[]
   if (decision.kind === "world") {
     placesToDisable = await PlaceModel.disableReplacedWorldPlaces(
-      decision.replacement.candidates.map((place) => place.id),
+      decision.replacement.candidates
+        .map((place) => place.id)
+        .filter((id) => id !== alreadyCreatedPlaceId),
       new Date(contentEntityScene.timestamp),
-      decision.replacement.includesTimestampTies
+      // A repeated delivery replaced its ties the first time; like any deployment that
+      // contributes no place, it now only retires strictly older rows.
+      decision.replacement.includesTimestampTies && !alreadyCreatedPlaceId
     )
     if (placesToProcess) {
       placesToProcess.disabled = placesToDisable

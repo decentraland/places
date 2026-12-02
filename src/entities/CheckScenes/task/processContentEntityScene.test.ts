@@ -12,6 +12,7 @@ import { contentEntitySceneGenesisPlaza } from "../../../__data__/contentEntityS
 import { contentEntitySceneMusicFestivalStage } from "../../../__data__/contentEntitySceneMusicFestivalStage"
 import { placeGenesisPlaza } from "../../../__data__/placeGenesisPlaza"
 import { placeGenesisPlazaWithAggregatedAttributes } from "../../../__data__/placeGenesisPlazaWithAggregatedAttributes"
+import { deterministicPlaceId } from "../../Place/placeId"
 import { DisabledReason, PlaceAttributes } from "../../Place/types"
 
 describe("when asserting that the scene base is authorized", () => {
@@ -218,6 +219,80 @@ describe("createPlaceFromContentEntityScene", () => {
       it("should replace the previous deployment identity", () => {
         expect(result.deployment_id).toBe("current-deployment")
       })
+    })
+  })
+})
+
+describe("when choosing the id of a place built from a deployment", () => {
+  const entityId = "QmWbYwyUd1ykLz6VXfFA8mQgoAuP1oyvx4ZUpHDTzhFmUS"
+
+  describe("and a Genesis City deployment creates the place", () => {
+    it("should derive the id from the entity id", () => {
+      const place = createPlaceFromContentEntityScene(
+        contentEntitySceneGenesisPlaza,
+        {},
+        { deploymentId: entityId }
+      )
+
+      expect(place.id).toBe("9460b48d-f81c-5cbd-9f72-fc7b13aad6ca")
+    })
+
+    it("should give the new place of a processed deployment the same derived id", () => {
+      const result = processContentEntityScene(
+        contentEntitySceneGenesisPlaza,
+        [],
+        { deploymentId: entityId }
+      )
+
+      expect(result?.new?.id).toBe(deterministicPlaceId(entityId))
+      expect(result?.rating?.entity_id).toBe(deterministicPlaceId(entityId))
+    })
+  })
+
+  describe("and a world deployment creates the place", () => {
+    it("should derive the id from the world id and the entity id", () => {
+      const place = createPlaceFromContentEntityScene(
+        contentEntitySceneGenesisPlaza,
+        {},
+        { deploymentId: entityId, worldId: "harbour.dcl.eth" }
+      )
+
+      expect(place.id).toBe("71ba31a9-b64f-5692-b85b-f3279f0f2db5")
+    })
+  })
+
+  describe("and the deployment updates an existing place", () => {
+    it("should keep the id of the existing place", () => {
+      const place = createPlaceFromContentEntityScene(
+        contentEntitySceneGenesisPlaza,
+        placeGenesisPlaza,
+        { deploymentId: entityId }
+      )
+
+      expect(place.id).toBe(placeGenesisPlaza.id)
+    })
+
+    it("should keep the id when the deployment is processed against the place it matches", () => {
+      const result = processContentEntityScene(
+        contentEntitySceneGenesisPlaza,
+        [{ ...placeGenesisPlaza, deployed_at: new Date("2020-01-01") }],
+        { deploymentId: entityId }
+      )
+
+      expect(result?.update?.id).toBe(placeGenesisPlaza.id)
+    })
+  })
+
+  describe("and no deployment id is known", () => {
+    it("should fall back to a random id", () => {
+      const first = createPlaceFromContentEntityScene(
+        contentEntitySceneGenesisPlaza
+      )
+      const second = createPlaceFromContentEntityScene(
+        contentEntitySceneGenesisPlaza
+      )
+
+      expect(first.id).not.toBe(second.id)
     })
   })
 })

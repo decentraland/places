@@ -168,6 +168,7 @@ Main table containing all places (scenes in Genesis City and Decentraland Worlds
 
 ### Business Rules
 
+- **UUID at creation**: A newly created place gets `uuid v5(URL namespace, "<entity id>")` (Genesis City) or `uuid v5(URL namespace, "<world name lowercased>:<entity id>")` (world scene), derived from the deployment that creates it. Places created before this rule keep their random ids. A derived id already held by a disabled place is never reused: the new place gets a random v4 id.
 - **UUID Persistence (ADR-186)**: Place UUID is preserved across deployments when the new scene encompasses all previous parcels OR maintains the same base parcel. UUID changes when both parcels and base parcel change completely.
 - **Soft Deletes**: Places are never physically deleted, only marked as `disabled=true` with `disabled_at` timestamp
 - **Full-Text Search**: `textsearch` column is automatically updated via triggers on title, description, and owner changes

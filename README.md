@@ -258,6 +258,7 @@ When a message is processed, the service applies the UUID assignment logic defin
 
 - If the new deployment encompasses all previous parcels OR maintains the same base parcel, the existing Place UUID is retained
 - If both the parcels and base parcel change, a new Place UUID is generated
+- A new Place UUID is deterministic: `uuid v5(URL namespace, "<entity id>")` for Genesis City and `uuid v5(URL namespace, "<world name lowercased>:<entity id>")` for a world scene, so other services derive the same id from the same deployment. If that id already belongs to a disabled place, a random UUID is used instead
 - This ensures users can continue tracking places they follow even when scenes expand, contract, or shift positions
 
 **For Worlds:**

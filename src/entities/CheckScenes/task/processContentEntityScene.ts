@@ -12,6 +12,7 @@ import getContentRating, {
   isUpgradingRating,
 } from "../../../utils/rating/contentRating"
 import PlaceModel from "../../Place/model"
+import { deterministicPlaceId } from "../../Place/placeId"
 import { PlaceAttributes } from "../../Place/types"
 import {
   getThumbnailFromContentDeployment as getThumbnailFromContentEntityScene,
@@ -215,7 +216,12 @@ export function createPlaceFromContentEntityScene(
   }
 
   const placeParsed: PlaceAttributes = {
-    id: randomUUID(),
+    // Only a newly created place keeps this id: on an update `data` is the existing place, whose
+    // `id` is spread below and overrides it. A deployment id is always known on the ingestion
+    // paths; the random fallback exists for callers that have none to derive from.
+    id: options.deploymentId
+      ? deterministicPlaceId(options.deploymentId, options.worldId)
+      : randomUUID(),
     likes: 0,
     dislikes: 0,
     favorites: 0,

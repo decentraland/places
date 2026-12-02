@@ -53,6 +53,7 @@ The Decentraland Places service is a comprehensive API solution for discovering,
   - UUID **preserved** if new deployment encompasses all previous parcels OR maintains same base parcel
   - UUID **changes** when both parcels AND base parcel change (fundamental location change)
   - Examples: Expanding scenes keep UUID, reshaping with same base keeps UUID, moving to different parcels gets new UUID
+- **Place UUID at creation**: a newly created place gets a deterministic id derived from the deployment that creates it, so other services indexing the same deployments compute the same id: `uuid v5(URL namespace, "<entity id>")` for Genesis City and `uuid v5(URL namespace, "<world name lowercased>:<entity id>")` for a world scene (`src/entities/Place/placeId.ts`). The entity id is hashed verbatim. Existing places keep their ids, and an updated place keeps the id it was created with, so the id reflects the deployment that first created the row. If the derived id belongs to a disabled (retired) place, the new place gets a random v4 id instead; if it belongs to an enabled place, the delivery is a repeat and is logged as avoided (`src/entities/CheckScenes/task/insertNewPlace.ts`)
 - **Base Position**: Primary parcel coordinate where users spawn (critical for UUID persistence)
 - **Positions Array**: All parcel coordinates occupied by a scene (format: `"x,y"`, range: -150 to 150)
 - **Categories**: Places belong to multiple categories (art-gallery, social, game, etc.) via many-to-many `place_categories` table
