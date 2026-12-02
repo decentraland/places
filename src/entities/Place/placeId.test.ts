@@ -39,6 +39,12 @@ describe("deterministicPlaceId", () => {
       )
     })
 
+    it("should lowercase a world name outside ASCII", () => {
+      expect(deterministicPlaceId(CID_V1, "Ñandú.DCL.eth")).toBe(
+        "fb9e3830-77d5-5ff8-bd74-c6588dded4a7"
+      )
+    })
+
     it("should derive the id from the world name and a v0 entity id", () => {
       expect(deterministicPlaceId(CID_V0, "harbour.dcl.eth")).toBe(
         "71ba31a9-b64f-5692-b85b-f3279f0f2db5"
