@@ -65,6 +65,7 @@ app.use("/api", [
     corsOrigin: [
       /^http:\/\/localhost:[0-9]{1,10}$/,
       /^https:\/\/(.{1,50}\.)?decentraland\.(zone|today|org)$/,
+      /^https:\/\/dcl2\.dev$/,
       /https:\/\/dcl-preview\.vercel\.app/,
       /https:\/\/([a-zA-Z0-9\-_])+-decentraland1\.vercel\.app/,
     ],
